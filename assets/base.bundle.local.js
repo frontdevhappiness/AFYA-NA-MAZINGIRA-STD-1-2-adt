@@ -39659,7 +39659,7 @@ function useAtomValueWithDelay<Value>(
   var currentAudioIndexAtom = ephemeralAtom(0);
   var playBarVisibleAtom = ephemeralAtom(false);
   var speedMenuOpenAtom = ephemeralAtom(false);
-  var activeMediaAtom = ephemeralAtom(null);
+  var narrationSessionAtom = ephemeralAtom(0);
   var audioElementsAtom = ephemeralAtom([]);
   var timecodeMapAtom = ephemeralAtom({});
 
@@ -39692,8 +39692,8 @@ function useAtomValueWithDelay<Value>(
     const slMode = useAtomValue(signLanguageModeAtom);
     const setSlMode = useSetAtom(signLanguageModeAtom);
     const videoFilename = useAtomValue(currentPageSignLanguageVideoAtom);
-    const activeMedia = useAtomValue(activeMediaAtom);
-    const setActiveMedia = useSetAtom(activeMediaAtom);
+    const narrationSession = useAtomValue(narrationSessionAtom);
+    const narrationSpeed = useAtomValue(audioSpeedAtom);
     const lang = useAtomValue(currentLanguageAtom);
     const isMobile = useIsMobile();
     const { t } = useTranslation();
@@ -39708,9 +39708,16 @@ function useAtomValueWithDelay<Value>(
       setAspectRatio(null);
     }, [src]);
     (0, import_react14.useEffect)(() => {
-      if (activeMedia !== "tts") return;
-      videoRef.current?.pause();
-    }, [activeMedia]);
+      // Only a new narration session starts the companion video. Resuming
+      // narration and changing audio segments never override video controls.
+      const video = videoRef.current;
+      if (!narrationSession || !video) return;
+      video.currentTime = 0;
+      video.play().catch(() => {});
+    }, [narrationSession]);
+    (0, import_react14.useEffect)(() => {
+      if (videoRef.current) videoRef.current.playbackRate = narrationSpeed;
+    }, [narrationSpeed, src]);
     if (src === null) return null;
     const positioned = position !== null;
     const baseWidth = 320;
@@ -39831,7 +39838,7 @@ function useAtomValueWithDelay<Value>(
                   setAspectRatio(v2.videoWidth / v2.videoHeight);
                 }
               },
-              onPlay: () => setActiveMedia("sign-language"),
+              muted: true,
               style: { height: videoHeight },
               className: "w-full object-contain bg-black"
             },
@@ -43615,8 +43622,11 @@ function useAtomValueWithDelay<Value>(
     const playSessionRef = (0, import_react21.useRef)(0);
     const [isPlaying, setIsPlaying] = useAtom(isPlayingAtom);
     const [currentIndex, setCurrentIndex] = useAtom(currentAudioIndexAtom);
-    const activeMedia = useAtomValue(activeMediaAtom);
-    const setActiveMedia = useSetAtom(activeMediaAtom);
+    const narrationSessionActiveRef = (0, import_react21.useRef)(false);
+    const setNarrationSession = useSetAtom(narrationSessionAtom);
+    const setSlMode = useSetAtom(signLanguageModeAtom);
+    const signLanguageEnabled = useAtomValue(appConfigAtom).features.signLanguage;
+    const signVideoFilename = useAtomValue(currentPageSignLanguageVideoAtom);
     const audioFiles = useAtomValue(audioFilesAtom);
     const translations = useAtomValue(translationsAtom);
     const language = useAtomValue(currentLanguageAtom);
@@ -43675,6 +43685,8 @@ function useAtomValueWithDelay<Value>(
       [teardownActive, timecodeMap]
     );
     const stopAndClear = (0, import_react21.useCallback)(() => {
+      narrationSessionActiveRef.current = false;
+      ++playSessionRef.current;
       teardownActive();
       const audio = audioRef.current;
       if (!audio) return;
@@ -43694,6 +43706,13 @@ function useAtomValueWithDelay<Value>(
           stopAndClear();
           setIsPlaying(false);
           return;
+        }
+        if (!narrationSessionActiveRef.current) {
+          narrationSessionActiveRef.current = true;
+          if (signLanguageEnabled && signVideoFilename !== null) {
+            setSlMode(true);
+            setNarrationSession((value) => value + 1);
+          }
         }
         const item = items[index2];
         const url = `./content/i18n/${language}/audio/${item.filename}`;
@@ -43730,11 +43749,13 @@ function useAtomValueWithDelay<Value>(
           if (next < items.length) {
             playAtIndex(next);
           } else {
+            narrationSessionActiveRef.current = false;
             setIsPlaying(false);
             setCurrentIndex(0);
           }
         };
         audio.onerror = () => {
+          narrationSessionActiveRef.current = false;
           console.warn("[adt-runtime] audio playback failed for", url);
           teardownActive();
           setIsPlaying(false);
@@ -43743,10 +43764,10 @@ function useAtomValueWithDelay<Value>(
         setCurrentIndex(index2);
         audio.play().then(() => {
           if (session !== playSessionRef.current) return;
-          setActiveMedia("tts");
           setIsPlaying(true);
         }).catch((err) => {
           if (session !== playSessionRef.current) return;
+          narrationSessionActiveRef.current = false;
           console.warn("[adt-runtime] audio.play() rejected", err);
           teardownActive();
           setIsPlaying(false);
@@ -43757,7 +43778,10 @@ function useAtomValueWithDelay<Value>(
         language,
         setIsPlaying,
         setCurrentIndex,
-        setActiveMedia,
+        signLanguageEnabled,
+        signVideoFilename,
+        setSlMode,
+        setNarrationSession,
         stopAndClear,
         setupHighlight,
         teardownActive,
@@ -43774,9 +43798,8 @@ function useAtomValueWithDelay<Value>(
       if (items.length === 0) return;
       setReadAloudMode(true);
       const audio = audioRef.current;
-      if (audio && audio.src && audio.currentTime > 0 && audio.currentTime < audio.duration) {
+      if (narrationSessionActiveRef.current && audio && audio.src && audio.currentTime > 0 && audio.currentTime < audio.duration) {
         audio.play().then(() => {
-          setActiveMedia("tts");
           setIsPlaying(true);
         }).catch(() => setIsPlaying(false));
         return;
@@ -43786,7 +43809,6 @@ function useAtomValueWithDelay<Value>(
       items.length,
       currentIndex,
       playAtIndex,
-      setActiveMedia,
       setIsPlaying,
       setReadAloudMode
     ]);
@@ -43824,19 +43846,6 @@ function useAtomValueWithDelay<Value>(
       setIsPlaying(false);
       setCurrentIndex(0);
     }, [readAloudMode, stopAndClear, setIsPlaying, setCurrentIndex]);
-    (0, import_react21.useEffect)(() => {
-      if (activeMedia !== "sign-language") return;
-      stopAndClear();
-      setIsPlaying(false);
-      setCurrentIndex(0);
-      setReadAloudMode(false);
-    }, [
-      activeMedia,
-      stopAndClear,
-      setIsPlaying,
-      setCurrentIndex,
-      setReadAloudMode
-    ]);
     (0, import_react21.useEffect)(() => {
       if (audioRef.current) audioRef.current.playbackRate = speed;
     }, [speed]);

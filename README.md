@@ -22,6 +22,7 @@ There is no package installation or build dependency. Maintenance scripts use No
 Run from this directory:
 
 ```powershell
+node scripts/test-media-playback.cjs
 node scripts/audit-site.cjs --check
 node scripts/prepare-release.cjs
 node scripts/verify-release.cjs
