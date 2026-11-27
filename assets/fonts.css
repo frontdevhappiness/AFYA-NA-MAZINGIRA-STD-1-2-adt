@@ -710,10 +710,6 @@ body:has(
   box-shadow: none !important;
 }
 
-#content [data-section-id="pg014_sec002"] > div:first-child > div:last-child {
-  display: none !important;
-}
-
 @media (max-width: 640px) {
   #content :is(
     [data-id="pg010_n0003"], [data-id="pg014_n0012"],
@@ -961,6 +957,11 @@ body:has([data-section-id^="pg"]):not(:has([data-section-id^="pg001_"])) main::a
   font-family: 'Atkinson Hyperlegible', sans-serif;
 }
 
+/* Numbered flex rows reserve space for their badges before sizing images. */
+#content .flex > img {
+  min-inline-size: 0;
+}
+
 /* PDF-faithful musical scroll used for the dangerous-objects song on page 49. */
 #content .adt-song-panel {
   width: min(100%, 50rem);
@@ -1062,6 +1063,66 @@ body:has([data-section-id^="pg"]):not(:has([data-section-id^="pg001_"])) main::a
   #content .adt-song-notes { display: none; }
   #content .adt-song-title { width: min(11rem, 72%); }
   #content .adt-song-lyrics > p { padding-inline: 0; }
+}
+
+@media (width < 40rem) {
+  /* Restore book utilities overridden by the shared reader stylesheet. */
+  #content .max-sm\:static { position: static; }
+
+  #content .hair-song-layout {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: end;
+    min-height: 0;
+    gap: 0.75rem;
+  }
+
+  #content .hair-song-layout > .max-sm\:static { width: 100%; }
+  #content .hair-song-lyrics { grid-column: 1 / -1; }
+
+  /* Let existing narrated lyric text wrap at a readable size on phones. */
+  #content .book-song-art { display: none; }
+
+  #content .book-song-lyrics.sr-only {
+    position: static;
+    width: auto;
+    height: auto;
+    margin: 0;
+    padding: 1rem;
+    overflow: visible;
+    clip: auto;
+    clip-path: none;
+    white-space: normal;
+    border: 1px solid #eed7a8;
+    border-radius: 1rem;
+    background: #fff6ce;
+    color: #243044;
+    text-align: center;
+  }
+
+  #content .book-song-lyrics > :is(p, span:not(.book-banner)) {
+    display: block;
+    margin: 0;
+    padding-block: 0.4rem;
+    border-bottom: 1px dotted #bc9466;
+    font-size: var(--adt-body-size);
+    line-height: var(--adt-text-leading);
+  }
+
+  /* Leave enough space for both answer columns on narrow phones. */
+  #content [data-section-id="pg056_sec001"] div:has(> #pg056-table-title) {
+    padding: 0.5rem;
+  }
+
+  #content table[aria-labelledby="pg056-table-title"] :is(th, td) {
+    padding: 0.375rem;
+    overflow-wrap: anywhere;
+  }
+
+  #content table[aria-labelledby="pg056-table-title"] textarea {
+    min-inline-size: 0;
+    padding-inline: 0.5rem !important;
+  }
 }
 
 /* One-page pilot of the supplied transparent Zoezi artwork. */
